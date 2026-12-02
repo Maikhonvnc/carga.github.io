@@ -140,6 +140,15 @@ async function novaPagina(browser, base, dados) {
     await pg.click('.mov[data-ex="rosca_direta"]');
     await pg.waitForTimeout(200);
     ok((await pg.textContent('#p-fim')).includes('Próximo'), 'aberto pela grade, o exercício do treino de hoje oferece o próximo');
+    // "Próximo" sem registrar nada percorre a fila inteira, sem ficar alternando entre dois
+    const its = await pg.evaluate(() => (rotinaAtiva() || rotinaDoDia()).itens), fila = its.length;
+    const vistos = [await pg.evaluate(() => ativo.ex)];
+    for (let k = 0; k < fila + 1 && await pg.locator('#bt-prox').count(); k++) {
+      await pg.click('#bt-prox');
+      await pg.waitForTimeout(150);
+      vistos.push(await pg.evaluate(() => ativo.ex));
+    }
+    ok(fila > 2 && its.every(id => vistos.includes(id)), `"Próximo" passa por todos os ${fila} exercícios da fila: ${vistos.join(' → ')}`);
     ok(!pg.erros.length, 'sem erros de página (treino do dia) ' + pg.erros.join(' | '));
   }
 

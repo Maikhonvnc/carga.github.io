@@ -34,12 +34,18 @@ function renderCtl() {
   atualizaBarra();
 }
 
-// próximo exercício da rotina/treino em andamento que ainda não foi feito hoje
+// próximo exercício da rotina/treino em andamento que ainda não foi feito hoje: segue a fila a partir do atual
+// e dá a volta no fim (pular um exercício sem registrar não faz o "Próximo" voltar para ele)
 function proximoDaRotina() {
   const rot = rotinaAtiva() || rotinaDoDia();
   if (!rot) return null;
   const feitos = new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex));
-  return rot.itens.find(id => exMap[id] && !feitos.has(id) && id !== ativo.ex) || null;
+  const its = rot.itens, n = its.length, i = its.indexOf(ativo.ex);
+  for (let k = 1; k <= n; k++) {
+    const id = its[(i + k + n) % n];
+    if (exMap[id] && !feitos.has(id) && id !== ativo.ex) return id;
+  }
+  return null;
 }
 const nomeMov = exId => movMap[exMap[exId].mov].nome;
 
