@@ -4,7 +4,7 @@
 'use strict';
 
 const OFF_BUSCA = 'https://world.openfoodfacts.org/api/v2/search';
-const OFF_CAMPOS = 'code,product_name,brands,nutriments,serving_quantity,nova_group,additives_tags,ingredients_text_pt,ingredients_text,categories_tags,product_quantity';
+const OFF_CAMPOS = 'code,product_name,brands,nutriments,serving_quantity,nova_group,additives_tags,ingredients_text_pt,ingredients_text,categories_tags,product_quantity,product_quantity_unit,quantity';
 const NOVA = { 1: 'In natura ou minimamente processado', 2: 'Ingrediente culinário', 3: 'Processado', 4: 'Ultraprocessado' };
 // aditivos que costumam pedir atenção (nome em português); os demais só entram na contagem
 const ADITIVOS_ATENCAO = {
@@ -21,7 +21,7 @@ function alimentoDoOFF(p, codigo) {
     codigo: codigo || p.code,
     nome: [p.product_name, p.brands && p.brands.split(',')[0]].filter(Boolean).join(' · '),
     porcao: p.serving_quantity ? r1(p.serving_quantity) : '',
-    pacote: p.product_quantity ? r1(p.product_quantity) : null, // peso da embalagem (g)
+    pacote: pesoEmbalagem(p), // peso da embalagem (g ou ml), ex.: caixa de 165 g
     kcal: r1(n['energy-kcal_100g']), p: r1(n.proteins_100g), c: r1(n.carbohydrates_100g), g: r1(n.fat_100g),
     info: {
       nova: p.nova_group || null,
@@ -32,6 +32,16 @@ function alimentoDoOFF(p, codigo) {
       cats: p.categories_tags || [],
     },
   };
+}
+
+// "165 g", "1 kg", "2 x 500 g", "1,5 L" → gramas (ou ml); usa product_quantity quando vem em g/ml
+function pesoEmbalagem(p) {
+  const pq = parseFloat(p.product_quantity), un = (p.product_quantity_unit || 'g').toLowerCase();
+  if (pq > 0 && (un === 'g' || un === 'ml')) return Math.round(pq * 10) / 10;
+  const m = String(p.quantity || '').toLowerCase().replace(',', '.').match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
+  if (!m) return null;
+  const v = (m[1] ? +m[1] : 1) * +m[2] * (m[3] === 'kg' || m[3] === 'l' ? 1000 : 1);
+  return v > 0 ? Math.round(v * 10) / 10 : null;
 }
 
 // nota 0–100 no espírito do Nutri-Score (energia, açúcar, gordura saturada e sódio pesam contra;
