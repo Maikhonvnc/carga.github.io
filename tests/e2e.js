@@ -505,9 +505,13 @@ async function novaPagina(browser, base, dados) {
     await pg.click('#bt-escanear-compra');
     await pg.fill('#nc-num', whey.code);
     await pg.click('#nc-ok');
+    ok(await pg.inputValue('#na-pacote') === '900', 'formulário já traz o peso da embalagem do Open Food Facts');
     await pg.click('#na-ok');
+    ok((await pg.textContent('#folha .nut-ligado')).includes('Whey protein'), 'produto escaneado é reconhecido como o whey do plano sem perguntar');
+    ok(await pg.inputValue('#nq-v') === '900' && (await pg.textContent('#folha')).includes('Growth'), 'quanto pegou já vem com o peso da embalagem e a nota');
+    await pg.click('#nq-trocar');
+    ok((await pg.textContent('#folha')).includes('é qual item?'), '"Não é" deixa escolher outro item');
     await pg.click('#folha .ll-linha:has-text("Whey protein")');
-    ok(await pg.inputValue('#nq-v') === '900' && (await pg.textContent('#folha')).includes('Growth'), 'produto escaneado é ligado ao whey do plano, com o peso da embalagem e a nota');
     await pg.click('#nq-ok');
     ok((await pg.textContent('#nut-pegos')).startsWith('2'), 'contador do carrinho');
     await pg.click('#bt-guardar');
@@ -525,6 +529,38 @@ async function novaPagina(browser, base, dados) {
     ok(/porç(ão|ões) de \d+ g/.test(desp) && desp.includes('dá até') && desp.includes('Growth'), 'despensa mostra porções, até quando dá e a marca');
     ok(await pg.locator('#nut-produtos [data-prod]').count() === 1, 'produtos ficam na despensa');
     ok(!pg.erros.length, 'sem erros de página (mercado e casa) ' + pg.erros.join(' | '));
+  }
+
+  // 11b) compras: aveia escaneada liga sozinha, embalagem pelo "quantity" e duração pelo histórico
+  {
+    const aveia = { code: '7894321711263', product_name: 'Farinha Integral De Aveia', brands: 'Quaker', quantity: '165 g', serving_quantity: 30, nova_group: 1,
+      categories_tags: [], nutriments: { 'energy-kcal_100g': 379, proteins_100g: 15, carbohydrates_100g: 59, fat_100g: 7.2 } };
+    const sem = n => agora - n * D;
+    const pg = await novaPagina(browser, base, { 'carga.dieta': { estoque: { aveia: 0 }, compras: [
+      { ts: sem(14), a: 'aveia', q: 330, antes: 0 }, { ts: sem(7), a: 'aveia', q: 330, antes: 0 }] } });
+    await pg.route('https://world.openfoodfacts.org/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(r.request().url().includes(aveia.code) ? { status: 1, product: aveia } : { status: 0 }) }));
+    await pg.evaluate(() => { dieta.estoque.aveia = 0; dieta.periodo = 'mes'; salvarDieta(); });
+    await pg.click('[data-tab="nutricao"]');
+    await pg.click('[data-nt="carrinho"]');
+    const linha = await pg.textContent('.nut-compra[data-a="aveia"]');
+    ok(linha.includes('pelo histórico') && linha.includes('para 30 dias'), 'carrinho mostra a sugestão pelo histórico: ' + linha.replace(/\s+/g, ' ').trim());
+    await pg.click('#bt-escanear-compra');
+    await pg.fill('#nc-num', aveia.code);
+    await pg.click('#nc-ok');
+    ok(await pg.inputValue('#na-pacote') === '165', 'embalagem de 165 g lida do campo quantity');
+    await pg.click('#na-ok');
+    const f = await pg.textContent('#folha');
+    ok(f.includes('Reconheci como') && f.includes('Aveia em flocos'), 'farinha de aveia Quaker cai direto na aveia do carrinho');
+    ok(f.includes('Da última vez') && f.includes('duraram 1 semana') && f.includes('Para 30 dias'), 'mostra quanto durou e quanto comprar: ' + (await pg.textContent('#folha .nut-hist')));
+    const chips = await pg.$$eval('#folha [data-q]', b => b.map(x => x.textContent));
+    ok(chips.some(t => t.startsWith('histórico: 9 emb.')) && chips.includes('2 emb.'), 'atalhos em embalagens, com o do histórico: ' + chips.join(' | '));
+    await pg.click('#folha [data-q^="1485"]');
+    ok((await pg.textContent('#nq-emb')).includes('9 embalagens de 165 g'), 'conta as embalagens');
+    await pg.click('#nq-ok');
+    await pg.click('#bt-guardar');
+    const c = await pg.evaluate(() => dieta.compras[dieta.compras.length - 1]);
+    ok(c.a === 'aveia' && c.q === 1485 && c.antes === 0 && !!c.prod, 'guardar compras registra a compra no histórico');
+    ok(!pg.erros.length, 'sem erros de página (compras e duração) ' + pg.erros.join(' | '));
   }
 
   // 12) vídeos de execução em pacote: ligados ao exercício pelo nome do arquivo, só no aparelho, sem trocar o GIF escolhido

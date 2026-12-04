@@ -5,7 +5,7 @@
 const LS_DIETA = 'carga.dieta';
 // plano[diaDaSemana][refeição] = {op, esc}; diario[dia] = {refs: {ref: registro}, troca: {ref: célula}, agua};
 // estoque e fatores na unidade de compra (g cru, un)
-const DIETA_PADRAO = () => ({ plano: {}, estoque: {}, diario: {}, fatores: {}, medidas: [], periodo: 'semana', custom: {}, recentes: [], carrinho: {}, marcas: {} });
+const DIETA_PADRAO = () => ({ plano: {}, estoque: {}, diario: {}, fatores: {}, medidas: [], periodo: 'semana', custom: {}, recentes: [], carrinho: {}, marcas: {}, compras: [] });
 let dieta = Object.assign(DIETA_PADRAO(), lerLS(LS_DIETA, {}));
 Object.assign(ALIMENTOS, dieta.custom); // alimentos que você cadastrou (rótulo, código de barras)
 SECOES_NUT.push('Meus alimentos');
@@ -493,12 +493,14 @@ function renderCarrinho(el) {
   const comprar = lista.filter(l => l.falta > 0 || cart[l.a]), tem = lista.filter(l => l.falta <= 0 && !cart[l.a]);
   const extras = Object.keys(cart).filter(a => ALIMENTOS[a] && !comprar.some(l => l.a === a));
   const pegos = comprar.filter(l => cart[l.a]).length + extras.length, total = comprar.length + extras.length;
+  const hist = Object.fromEntries(comprar.map(l => [l.a, sugestaoHist(l.a, dias)]).filter(x => x[1]));
   const linha = l => {
     const c = cart[l.a], prod = c && c.prod && ALIMENTOS[c.prod];
     return `<div class="linha-lista com-acao nut-compra${c ? ' pego' : ''}" data-a="${l.a}">
       <button class="btn-ic nut-check" data-comprei="${l.a}" aria-label="${c ? 'Mudar' : 'Peguei'} ${esc(nomeCompra(l.a))}" aria-pressed="${!!c}">${ic(c ? 'check-circle-fill' : 'check-circle')}</button>
       <div class="ll-txt"><span class="ll-nome">${esc(nomeCompra(l.a))}</span>
-      <span class="ll-det">${c ? `pegou ${fmtCompra(l.a, c.q, true)}${prod ? ` · ${esc(prod.nome)}` : ''}` : `precisa ${fmtCompra(l.a, l.precisa, true)}${l.tem ? ` · tem ${fmtCompra(l.a, l.tem, true)}` : ''}`}</span></div>
+      <span class="ll-det">${c ? `pegou ${fmtCompra(l.a, c.q, true)}${prod ? ` · ${esc(prod.nome)}` : ''}` : `precisa ${fmtCompra(l.a, l.precisa, true)}${l.tem ? ` · tem ${fmtCompra(l.a, l.tem, true)}` : ''}`}
+        ${!c && hist[l.a] ? `<span class="nut-hist-txt">pelo histórico: ${esc(hist[l.a].sugTxt)}</span>` : ''}</span></div>
       <b class="num nut-falta">${l.falta > 0 ? fmtCompra(l.a, l.falta) : ''}</b></div>`;
   };
   el.innerHTML = `
@@ -531,11 +533,12 @@ function renderCarrinho(el) {
   const sugerido = a => { const l = lista.find(x => x.a === a); return l ? l.falta : 0; };
   el.querySelectorAll('[data-comprei]').forEach(b => b.onclick = () => {
     const a = b.dataset.comprei;
-    painelQtd(a, { sugerido: sugerido(a), atual: cart[a] && cart[a].q, prod: cart[a] && cart[a].prod, noCarrinho: !!cart[a] }, () => renderCarrinho(el));
+    painelQtd(a, { sugerido: sugerido(a), dias, atual: cart[a] && cart[a].q, prod: (cart[a] && cart[a].prod) || dieta.marcas[a], noCarrinho: !!cart[a] }, () => renderCarrinho(el));
   });
-  const be = $('bt-escanear-compra');
-  if (be) be.onclick = () => scannerCodigo(id => ligarProduto(id, comprar.map(l => l.a), a =>
-    painelQtd(a, { sugerido: sugerido(a), prod: id, atual: cart[a] && cart[a].q }, () => renderCarrinho(el))));
+  const be = $('bt-escanear-compra'), pref = comprar.map(l => l.a);
+  const quantoPegou = (id, a, auto) => painelQtd(a, { sugerido: sugerido(a), dias, prod: id !== a ? id : null, atual: cart[a] && cart[a].q, noCarrinho: !!cart[a], auto,
+    trocar: id !== a ? () => ligarProduto(id, pref, b => quantoPegou(id, b), true) : null }, () => renderCarrinho(el));
+  if (be) be.onclick = () => scannerCodigo(id => ligarProduto(id, pref, (a, auto) => quantoPegou(id, a, auto)));
   const bg = $('bt-guardar');
   if (bg) bg.onclick = () => {
     const n = guardarCarrinho();
@@ -560,6 +563,7 @@ function renderCarrinho(el) {
 function guardarCarrinho() {
   const ents = Object.entries(dieta.carrinho);
   for (const [a, c] of ents) {
+    registrarCompra(a, c.q, c.prod);
     dieta.estoque[a] = (dieta.estoque[a] || 0) + c.q;
     if (c.prod) dieta.marcas[a] = c.prod;
   }
@@ -568,29 +572,51 @@ function guardarCarrinho() {
 }
 
 // "quanto você pegou?" — já vem com o sugerido (ou o peso da embalagem escaneada)
-// o: {sugerido, atual, prod, noCarrinho, direto (vai direto pro estoque, sem carrinho)}
+// o: {sugerido, dias, atual, prod, noCarrinho, direto (vai direto pro estoque, sem carrinho), auto (ligado sozinho), trocar()}
 function painelQtd(a, o, depois) {
   const al = ALIMENTOS[a], un = unCompra(a), prod = o.prod && ALIMENTOS[o.prod];
-  const doPacote = prod && prod.pacote && al.un !== 'un' ? prod.pacote : null;
-  const ini = o.atual ?? doPacote ?? (o.sugerido || (al.un === 'un' ? (al.pac ? al.pac[0] : 1) : 500));
-  const atalhos = al.un === 'un' ? (al.pac ? [1, 2, 3].map(n => [n * al.pac[0], `${n} ${n === 1 ? al.pac[1] : al.pac[2]}`]) : [])
-    : [[500, '500 g'], [1000, '1 kg'], [2000, '2 kg']];
-  if (doPacote && !atalhos.some(x => x[0] === doPacote)) atalhos.unshift([doPacote, `embalagem ${fmtCompra(a, doPacote, true)}`]);
-  if (o.sugerido && !atalhos.some(x => x[0] === o.sugerido)) atalhos.unshift([o.sugerido, `lista ${fmtCompra(a, o.sugerido, true)}`]);
+  const pac = prod && al.un !== 'un' ? prod.pacote || null : null;
+  const emb = (n, v = n * pac) => `${n} ${n === 1 ? 'embalagem' : 'embalagens'} · ${fmtCompra(a, v, true)}`;
+  const ini = o.atual ?? (pac ? (o.sugerido ? Math.ceil(o.sugerido / pac - 1e-9) * pac : pac) : null) ?? (o.sugerido || (al.un === 'un' ? (al.pac ? al.pac[0] : 1) : 500));
+  const hist = sugestaoHist(a, o.dias || (dieta.periodo === 'mes' ? 30 : 7), pac);
+  let atalhos = al.un === 'un' ? (al.pac ? [1, 2, 3].map(n => [n * al.pac[0], `${n} ${n === 1 ? al.pac[1] : al.pac[2]}`]) : [])
+    : pac ? [1, 2, 3, 4].map(n => [n * pac, `${n} emb.`]) : [[500, '500 g'], [1000, '1 kg'], [2000, '2 kg']];
+  if (o.sugerido) {
+    const v = pac ? Math.ceil(o.sugerido / pac - 1e-9) * pac : o.sugerido;
+    atalhos = atalhos.filter(x => x[0] !== v); atalhos.unshift([v, `lista: ${pac ? emb(v / pac) : fmtCompra(a, v, true)}`]);
+  }
+  if (hist && hist.q > 0) { atalhos = atalhos.filter(x => x[0] !== hist.q); atalhos.unshift([hist.q, `histórico: ${hist.sugTxt}`]); }
   abrirPainel(`<div class="kicker folha-titulo">${o.direto ? 'Guardar no estoque' : 'Quanto você pegou?'}</div>
     <h3 class="nut-ficha-nome">${esc(nomeCompra(a))}</h3>
     ${prod ? `<div class="mudo">${esc(prod.nome)}</div>${prod.info ? resumoProduto(prod.m, prod.info) : ''}` : ''}
+    ${o.trocar ? `<div class="nut-ligado">${ic('check-circle')}<span>${o.auto ? 'Reconheci como' : 'Ligado a'} <b>${esc(nomeCompra(a))}</b> da sua lista.</span><button class="btn-texto" id="nq-trocar">Não é</button></div>` : ''}
     ${o.sugerido ? `<p class="mudo">A lista sugere ${fmtCompra(a, o.sugerido)}.</p>` : ''}
+    ${hist ? `<div class="nut-hist">${ic('clock-counter-clockwise')}<span>${esc(hist.txt)}</span></div>` : ''}
+    ${prod && al.un !== 'un' ? `<label class="nut-pac">Embalagem de <input id="nq-pac" type="number" inputmode="decimal" min="0" step="any" class="num" value="${pac || ''}" placeholder="peso"> ${un}</label>` : ''}
     <div class="linha nut-qtd"><input id="nq-v" type="number" inputmode="decimal" min="0" step="any" class="num" value="${ini}" aria-label="Quantidade em ${un}"><span class="u">${un}</span></div>
+    ${pac ? `<p class="mudo" id="nq-emb"></p>` : ''}
     ${atalhos.length ? `<div class="chips">${atalhos.map(([v, t]) => `<button class="chip" data-q="${v}">${esc(t)}</button>`).join('')}</div>` : ''}
     <button class="larga" id="nq-ok">${o.direto ? 'Guardar' : o.noCarrinho ? 'Atualizar' : 'Pôr no carrinho'}</button>
     ${o.noCarrinho ? `<button class="ghost larga" id="nq-tirar">${ic('x')}Tirar do carrinho</button>` : ''}`);
-  $('folha').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { $('nq-v').value = b.dataset.q; });
+  const contaEmb = () => { const e = $('nq-emb'); if (!e) return; const v = parseFloat($('nq-v').value.replace(',', '.')) || 0, n = Math.round(v / pac * 10) / 10;
+    e.textContent = n > 0 ? `= ${num(n)} ${n === 1 ? 'embalagem' : 'embalagens'} de ${fmtCompra(a, pac, true)}` : ''; };
+  contaEmb(); $('nq-v').oninput = contaEmb;
+  const ip = $('nq-pac');
+  if (ip) ip.onchange = () => { // corrige o peso da embalagem: fica salvo no produto
+    const v = parseFloat(ip.value.replace(',', '.'));
+    if (v > 0) prod.pacote = v; else delete prod.pacote;
+    if (dieta.custom[o.prod]) dieta.custom[o.prod].pacote = prod.pacote;
+    salvarDieta(); painelQtd(a, { ...o, atual: undefined }, depois);
+  };
+  const tr = $('nq-trocar');
+  if (tr) tr.onclick = () => o.trocar();
+  $('folha').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { $('nq-v').value = b.dataset.q; contaEmb(); });
   $('nq-v').select();
   $('nq-ok').onclick = () => {
     const q = parseFloat($('nq-v').value.replace(',', '.'));
     if (!(q > 0)) return toast('Coloque a quantidade');
     if (o.direto) {
+      registrarCompra(a, q, o.prod);
       dieta.estoque[a] = (dieta.estoque[a] || 0) + q;
       if (o.prod) dieta.marcas[a] = o.prod;
       toast(`${nomeCompra(a)} no estoque`);
@@ -602,17 +628,74 @@ function painelQtd(a, o, depois) {
 }
 
 // produto escaneado → qual item da dieta ele é? (fica lembrado para a próxima vez)
-function ligarProduto(id, preferidos, pronto) {
+// se o nome deixa claro (ex.: "Farinha integral de aveia · Quaker" → Aveia em flocos), liga sozinho; pronto(a, auto)
+// escolher = true abre a lista mesmo assim (botão "Não é")
+function ligarProduto(id, preferidos, pronto, escolher) {
   const al = ALIMENTOS[id];
   if (al.sec !== 'Meus alimentos') return pronto(id); // já é um alimento da dieta
-  if (al.liga && ALIMENTOS[al.liga]) return pronto(al.liga);
+  if (!escolher && al.liga && ALIMENTOS[al.liga]) return pronto(al.liga);
   const daDieta = Object.keys(ALIMENTOS).filter(a => ALIMENTOS[a].sec !== 'Meus alimentos' && !ALIMENTOS[a].comum);
-  const ordem = [...preferidos.filter(a => daDieta.includes(a)), ...daDieta.filter(a => !preferidos.includes(a))];
-  const liga = a => { al.liga = a; if (dieta.custom[id]) dieta.custom[id].liga = a; salvarDieta(); pronto(a); };
+  const liga = (a, auto) => { al.liga = a; if (dieta.custom[id]) dieta.custom[id].liga = a; salvarDieta(); pronto(a, auto); };
+  const pts = Object.fromEntries(daDieta.map(a => [a, pontosNome(al.nome, a)]));
+  if (!escolher) {
+    const auto = palpiteUnico(preferidos.filter(a => pts[a] >= 2), pts) || (!preferidos.some(a => pts[a] >= 2) && palpiteUnico(daDieta.filter(a => pts[a] >= 2), pts));
+    if (auto) return liga(auto, true);
+  }
+  const peso = a => (pts[a] || 0) * 10 + (preferidos.includes(a) ? 1 : 0);
+  const ordem = [...daDieta].sort((x, y) => peso(y) - peso(x));
   abrirFolha(`${al.nome}: é qual item?`, [
-    ...ordem.map(a => ({ ic: preferidos.includes(a) ? 'shopping-cart' : 'fork-knife', txt: nomeCompra(a), acao: () => liga(a) })),
-    { ic: 'plus', txt: 'Item à parte (fora da dieta)', acao: () => pronto(id) },
+    ...ordem.map(a => ({ ic: preferidos.includes(a) ? 'shopping-cart' : 'fork-knife', txt: nomeCompra(a), sel: escolher && al.liga === a, acao: () => liga(a) })),
+    { ic: 'plus', txt: 'Item à parte (fora da dieta)', acao: () => { if (escolher) { delete al.liga; if (dieta.custom[id]) delete dieta.custom[id].liga; salvarDieta(); } pronto(id); } },
   ]);
+}
+// palavras do item da dieta que aparecem no nome do produto: as que identificam valem 2, as genéricas 1
+const NOME_GENERICO = new Set(['pao', 'queijo', 'file', 'flocos', 'branco', 'verde', 'pequeno', 'light', 'protein', 'pasta', 'goma', 'po', 'bovino', 'inglesa', 'doce', 'nanica', 'formosa', 'mole']);
+const palavras = t => semAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !['de', 'em', 'da', 'do', 'com', 'e'].includes(w));
+function pontosNome(nomeProduto, a) {
+  const ws = palavras(nomeProduto.split(' · ')[0]), alvo = new Set([...palavras(ALIMENTOS[a].nome), ...palavras(ALIMENTOS[a].nomeCompra || '')]);
+  let p = 0;
+  for (const t of alvo) if (ws.some(w => w === t || (t.length >= 3 && w.startsWith(t) && w.length - t.length <= 2))) p += NOME_GENERICO.has(t) ? 1 : 2;
+  return p;
+}
+// o melhor só vale se não empatar com outro
+function palpiteUnico(cands, pts) {
+  if (!cands.length) return null;
+  const ord = [...cands].sort((x, y) => pts[y] - pts[x]);
+  return ord.length === 1 || pts[ord[0]] > pts[ord[1]] ? ord[0] : null;
+}
+
+// ---------- histórico de compras e duração ----------
+// dieta.compras = [{ts, a, q, antes (o que tinha em casa na hora), prod}]
+function registrarCompra(a, q, prod) {
+  dieta.compras.push({ ts: Date.now(), a, q, antes: Math.max(0, dieta.estoque[a] || 0), ...(prod ? { prod } : {}) });
+  if (dieta.compras.length > 500) dieta.compras.splice(0, dieta.compras.length - 500);
+}
+// quanto se gasta por dia, pelas últimas compras: entre uma compra e a seguinte foi o que tinha + o que comprou − o que sobrou
+function duracao(a) {
+  const cs = dieta.compras.filter(c => c.a === a).sort((x, y) => x.ts - y.ts);
+  const ints = [];
+  for (let i = 1; i < cs.length; i++) {
+    const p = cs[i - 1], n = cs[i], dias = (n.ts - p.ts) / 864e5, gasto = p.antes + p.q - n.antes;
+    if (dias >= 1 && gasto > 0) ints.push({ dias, gasto, p, n });
+  }
+  if (!ints.length) return null;
+  const ult = ints.slice(-3), d = ult.reduce((s, x) => s + x.dias, 0), g = ult.reduce((s, x) => s + x.gasto, 0);
+  return { porDia: g / d, ult: ints[ints.length - 1] };
+}
+// "Da última vez, 2 embalagens (330 g) duraram 7 dias. Para 30 dias: 9 embalagens"
+function sugestaoHist(a, dias, pac) {
+  const du = duracao(a);
+  if (!du) return null;
+  const al = ALIMENTOS[a], p = pac !== undefined ? pac : (al.un !== 'un' && dieta.marcas[a] && ALIMENTOS[dieta.marcas[a]] && ALIMENTOS[dieta.marcas[a]].pacote) || null;
+  const qtd = v => p ? `${num(Math.round(v / p * 10) / 10)} ${Math.round(v / p * 10) / 10 === 1 ? 'embalagem' : 'embalagens'} (${fmtCompra(a, v, true)})` : fmtCompra(a, v, true);
+  const { ult } = du, d = Math.max(1, Math.round(ult.dias)), zerou = ult.p.antes < 1 && ult.n.antes < 1;
+  const falta = Math.max(0, du.porDia * dias - (dieta.estoque[a] || 0));
+  const q = falta <= 0 ? 0 : p ? Math.ceil(falta / p - 1e-9) * p : arred(a, falta);
+  const quando = d >= 28 && d % 30 < 4 ? plural(Math.round(d / 30), 'mês', 'meses') : d >= 7 && d % 7 === 0 ? plural(d / 7, 'semana', 'semanas') : plural(d, 'dia', 'dias');
+  const sugTxt = q ? `${p ? `${Math.round(q / p)} emb.` : fmtCompra(a, q, true)} para ${dias} dias` : `o que tem dá para ${dias} dias`;
+  const txt = `${zerou ? `Da última vez, ${qtd(ult.p.q)} ${p && ult.p.q / p > 1.05 ? 'duraram' : 'durou'} ${quando}.` : `Você gastou ${qtd(ult.gasto)} em ${quando}.`} ` +
+    (q ? `Para ${dias} dias, compre ${qtd(q)}.` : `O que tem em casa dá para ${dias} dias.`);
+  return { q, txt, sugTxt, porDia: du.porDia };
 }
 
 // ---------- Despensa (estoque + produtos) ----------
