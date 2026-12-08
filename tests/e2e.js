@@ -152,6 +152,37 @@ async function novaPagina(browser, base, dados) {
     ok(!pg.erros.length, 'sem erros de página (treino do dia) ' + pg.erros.join(' | '));
   }
 
+  // 3d) outra variação do exercício do plano (elevação lateral na máquina em vez de halteres) conclui o item
+  {
+    const pg = await novaPagina(browser, base, {
+      'carga.logs': [
+        { id: 1, ex: 'puxada_frontal', ts: agora - 3 * D, sets: [{ peso: 50, reps: 10, ts: agora - 3 * D }] },
+        { id: 2, ex: 'agachamento', ts: agora - 2 * D, sets: [{ peso: 80, reps: 8, ts: agora - 2 * D }] },
+        { id: 3, ex: 'supino_reto', ts: agora - 9 * D, sets: [{ peso: 60, reps: 10, ts: agora - 9 * D }] },
+      ],
+      'carga.prefs': { contagem: 0 },
+    });
+    ok((await pg.textContent('#card-dia .titulo')).includes('Empurrar'), 'sugere Empurrar');
+    const r = await pg.evaluate(() => {
+      const pl = planoTreino(TREINOS[0], diasPorTreino());
+      const plan = pl.itens.find(id => exMap[id].mov === 'elevacao_lateral');
+      const outra = movMap.elevacao_lateral.vars.find(v => v.id !== plan).id;
+      return { plan, outra, n: pl.itens.length };
+    });
+    ok(!!r.plan, 'plano de Empurrar tem elevação lateral: ' + r.plan);
+    await pg.evaluate(o => {
+      logs.push({ id: 99, ex: o, ts: Date.now(), sets: [{ peso: 20, reps: 12, ts: Date.now() }, { peso: 20, reps: 12, ts: Date.now() }] });
+      salvarLogs();
+    }, r.outra);
+    await pg.reload();
+    await pg.waitForTimeout(300);
+    const linhas = await pg.locator('#card-dia .plano-it').count(), feitas = await pg.locator('#card-dia .plano-it.feito').allTextContents();
+    ok(linhas === r.n, `variação feita não vira item extra (${linhas} de ${r.n})`);
+    ok(feitas.length === 1 && feitas[0].includes('Elevação lateral') && feitas[0].includes('2 séries'), 'elevação lateral sai como concluída pela outra variação: ' + feitas.join(' | '));
+    ok(await pg.evaluate(() => { const it = rotinaDoDia().itens; ativo.ex = it[0]; return !it.filter(id => exMap[id].mov === 'elevacao_lateral').includes(proximoDaRotina()); }), '"Próximo" não volta para a elevação lateral já feita em outra variação');
+    ok(!pg.erros.length, 'sem erros de página (variação concluída) ' + pg.erros.join(' | '));
+  }
+
   // 4) unilateral, progressão pelo esforço e estagnação
   {
     const sess = (ex, dias, sets) => ({ id: Math.random(), ex, ts: agora - dias * D, sets: sets.map(s => ({ ts: agora - dias * D, ...s })) });

@@ -119,14 +119,18 @@ function planoDoExercicio(exId) {
   const t = treinoFixo();
   if (!t) return null;
   const pl = planoTreino(t, diasPorTreino());
-  return pl.itens.includes(exId) ? { prep: pl.prep[exId] || 0, trab: pl.series[exId] || 3 } : null;
+  // outra variação do mesmo movimento usa o plano do item da rotina
+  const id = pl.itens.includes(exId) ? exId : exMap[exId] && pl.itens.find(x => exMap[x].mov === exMap[exId].mov);
+  return id ? { prep: pl.prep[id] || 0, trab: pl.series[id] || 3 } : null;
 }
 
 // exercícios do card do dia: o plano e, com o treino em andamento, também o que já foi feito hoje fora do plano
 function itensDoDia(t, plano, andamento) {
   if (!andamento) return plano.itens;
-  const feitos = [...new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex))];
-  return [...plano.itens, ...feitos.filter(id => exMap[id] && !plano.itens.includes(id))];
+  // uma variação de um exercício do plano não vira item extra: ela conclui o item do plano
+  const movsPlano = new Set(plano.itens.map(id => exMap[id].mov));
+  const extras = feitosHoje().ids.filter(id => !movsPlano.has(exMap[id].mov));
+  return [...plano.itens, ...extras.filter((id, i) => extras.findIndex(x => exMap[x].mov === exMap[id].mov) === i)];
 }
 // rotina implícita do treino de hoje: dá o "Próximo" mesmo quando o exercício foi aberto pela grade
 function rotinaDoDia() {
@@ -178,10 +182,10 @@ function alvoTxt(exId) {
 function comecarTreino(t, itens) {
   if (!itens.length) return toast('Escolha um grupo abaixo para montar o treino.');
   fixaTreino(t, versaoTreino(t, diasPorTreino()));
-  const feitos = new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex));
+  const fh = feitosHoje();
   ativo.rotina = 'rep';
   ativo.rotinaTemp = { id: 'rep', nome: t.nome, itens };
-  abrirExercicio(itens.find(id => !feitos.has(id)) || itens[0]);
+  abrirExercicio(itens.find(id => !fh.feito(id)) || itens[0]);
 }
 
 // ---------- tela inicial: o card do dia ----------
@@ -205,22 +209,24 @@ function renderHero(el, e) {
   const t = e.t, hoje = hojeKey();
   const plano = planoTreino(t, e.dias);
   const doDia = logs.filter(l => dayKey(l.ts) === hoje);
-  const feitos = new Set(doDia.map(l => l.ex));
+  const fh = feitosHoje();
   const andamento = e.hoje || treinoFixo() === t;
   const itens = itensDoDia(t, plano, andamento);
-  const nFeitos = itens.filter(id => feitos.has(id)).length;
-  const setsHoje = id => doDia.filter(l => l.ex === id).reduce((s, l) => s + trab(l.sets).length, 0);
-  const prepHoje = id => doDia.filter(l => l.ex === id).reduce((s, l) => s + preps(l.sets).length, 0);
+  const nFeitos = itens.filter(fh.feito).length;
+  // séries do movimento hoje, em qualquer variação
+  const doMov = id => doDia.filter(l => exMap[l.ex] && exMap[l.ex].mov === exMap[id].mov);
+  const setsHoje = id => doMov(id).reduce((s, l) => s + trab(l.sets).length, 0);
+  const prepHoje = id => doMov(id).reduce((s, l) => s + preps(l.sets).length, 0);
   // "1 prep. + 3 séries": preparatórias e de trabalho previstas para o exercício
   const seriesTxt = id => plano.series[id] ? `<small class="plano-series">${plano.prep[id] ? `${plano.prep[id]} prep. + ` : ''}${plural(plano.series[id], 'série', 'séries')}</small>` : '';
   const feitoTxt = id => `${plural(setsHoje(id), 'série', 'séries')}${prepHoje(id) ? ` + ${prepHoje(id)} prep.` : ''}`;
-  const linhas = itens.map((id, i) => feitos.has(id)
-    ? `<div class="plano-it feito"><span class="n">${ic('check-circle-fill')}</span><span class="nome">${nomeEx(id)}</span><span class="alvo">${feitoTxt(id)}</span></div>`
+  const linhas = itens.map((id, i) => fh.feito(id)
+    ? `<div class="plano-it feito"><span class="n">${ic('check-circle-fill')}</span><span class="nome">${nomeEx(fh.feitoNo(id))}</span><span class="alvo">${feitoTxt(id)}</span></div>`
     : `<div class="plano-it"><span class="n">${i + 1}</span><span class="nome">${nomeEx(id)}${seriesTxt(id)}</span><span class="alvo">${esc(alvoTxt(id))}</span></div>`).join('');
   const nSeries = itens.reduce((s, id) => s + (plano.series[id] || 3), 0);
   const nPrep = itens.reduce((s, id) => s + (plano.prep[id] || 0), 0);
   const min = Math.max(5, Math.round(itens.reduce((s, id) => s + (plano.series[id] || 3) * (40 + descansoDe(id)) + (plano.prep[id] || 0) * 80, 0) / 60 / 5) * 5);
-  const prox = itens.find(id => !feitos.has(id));
+  const prox = itens.find(id => !fh.feito(id));
 
   let txt, acao;
   if (andamento) {
@@ -334,8 +340,8 @@ const rotinaAtiva = () => ativo.rotina === 'rep' ? ativo.rotinaTemp : rotinas.fi
 function repetirTreino(grupo) {
   const u = ultimoTreinoGrupo(grupo);
   if (!u) return;
-  const feitos = new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex));
+  const fh = feitosHoje();
   ativo.rotina = 'rep';
   ativo.rotinaTemp = { id: 'rep', nome: `${nomeGrupo(grupo)} de ${dataBr(u.ts)}`, itens: u.itens };
-  abrirExercicio(u.itens.find(id => !feitos.has(id)) || u.itens[0]);
+  abrirExercicio(u.itens.find(id => !fh.feito(id)) || u.itens[0]);
 }

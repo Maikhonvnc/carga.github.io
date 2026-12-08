@@ -41,6 +41,15 @@ function dayKey(ts) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 const hojeKey = () => dayKey(Date.now());
+// o que já foi feito hoje. Vale pelo movimento: fazer outra variação (ex.: elevação lateral na máquina em vez
+// de halteres) conclui o exercício da rotina. feito(id) diz se o movimento de id foi feito; feitoNo(id) dá o id feito.
+function feitosHoje() {
+  const ids = [...new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex))].filter(id => exMap[id]);
+  const porMov = {};
+  for (const id of ids) if (!porMov[exMap[id].mov]) porMov[exMap[id].mov] = id;
+  const feitoNo = id => exMap[id] ? (ids.includes(id) ? id : porMov[exMap[id].mov] || null) : null;
+  return { ids, feito: id => !!feitoNo(id), feitoNo };
+}
 const dataBr = ts => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 function quando(ts) {
   const dias = Math.round((new Date(dayKey(Date.now()) + 'T12:00') - new Date(dayKey(ts) + 'T12:00')) / 864e5);
