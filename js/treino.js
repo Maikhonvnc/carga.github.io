@@ -569,9 +569,9 @@ function renderRotinas() {
       <div class="mudo">Depois de treinar, toque em Nova para guardar o treino do dia.</div></div></div>`;
     return;
   }
-  const feitos = new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex));
+  const fh = feitosHoje();
   el.innerHTML = `<div class="lista">${rotinas.map(r => {
-    const itens = r.itens.filter(id => exMap[id]), f = itens.filter(id => feitos.has(id)).length;
+    const itens = r.itens.filter(id => exMap[id]), f = itens.filter(fh.feito).length;
     return `<div class="linha-lista com-acao"><button class="ll-toque" data-rotina="${r.id}">${ic('list-checks', 'ic-22')}
         <span class="ll-txt"><span class="ll-nome">${esc(r.nome)}</span><span class="ll-det">${plural(itens.length, 'exercício', 'exercícios')}${f ? ` · ${f} feito${f > 1 ? 's' : ''} hoje` : ''}</span></span></button>
       <button class="btn-ic" data-rot="${r.id}" aria-label="Opções da rotina ${esc(r.nome)}">${ic('dots-three', 'ic-22')}</button></div>`;
@@ -579,7 +579,7 @@ function renderRotinas() {
   el.querySelectorAll('[data-rotina]').forEach(b => b.onclick = () => {
     const r = rotinas.find(x => String(x.id) === b.dataset.rotina);
     const itens = r.itens.filter(id => exMap[id]);
-    if (itens.length) abrirExercicio(itens.find(id => !feitos.has(id)) || itens[0], r.id);
+    if (itens.length) abrirExercicio(itens.find(id => !fh.feito(id)) || itens[0], r.id);
   });
   el.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => {
     const r = rotinas.find(x => String(x.id) === b.dataset.rot);

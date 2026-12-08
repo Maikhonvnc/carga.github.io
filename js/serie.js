@@ -39,11 +39,11 @@ function renderCtl() {
 function proximoDaRotina() {
   const rot = rotinaAtiva() || rotinaDoDia();
   if (!rot) return null;
-  const feitos = new Set(logs.filter(l => dayKey(l.ts) === hojeKey()).map(l => l.ex));
+  const fh = feitosHoje();
   const its = rot.itens, n = its.length, i = its.indexOf(ativo.ex);
   for (let k = 1; k <= n; k++) {
     const id = its[(i + k + n) % n];
-    if (exMap[id] && !feitos.has(id) && id !== ativo.ex) return id;
+    if (exMap[id] && !fh.feito(id) && id !== ativo.ex && exMap[id].mov !== exMap[ativo.ex]?.mov) return id;
   }
   return null;
 }
