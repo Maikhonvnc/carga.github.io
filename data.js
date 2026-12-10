@@ -919,9 +919,12 @@ const ROTINAS_PPL = {
     A: { foco: 'foco largura', itens: [['barra_fixa', 2, 4], ['remada_baixa', 1, 3], ['pullover_polia', 0, 3], ['crucifixo_inverso_maq', 1, 3], ['rosca_direta', 1, 3]] },
     B: { foco: 'foco espessura', itens: [['remada_curvada', 3, 4], ['puxada_triangulo', 1, 3], ['face_pull', 1, 3], ['encolhimento_halt', 1, 3], ['rosca_martelo', 1, 3]] },
   },
+  // pernas: só máquinas por enquanto (pedido de 10/12/2026); livres (agachamento, stiff) voltam depois.
+  // desde: dia em que a rotina mudou; o que foi feito antes não vale como "troca que fica" (sugestao.js)
   pernas: {
-    A: { foco: 'foco quadríceps', itens: [['agachamento', 3, 4], ['leg_press', 1, 3], ['extensora', 0, 3], ['flexora', 1, 3], ['panturrilha_pe', 1, 4], ['abdominal', 0, 3]] },
-    B: { foco: 'foco posterior e glúteo', itens: [['stiff', 3, 4], ['hack', 1, 3], ['elevacao_pelvica', 1, 3], ['flexora_sentada', 0, 3], ['panturrilha_sentado', 1, 4], ['elevacao_pernas', 0, 3]] },
+    desde: '2026-12-10',
+    A: { foco: 'foco quadríceps', itens: [['hack', 3, 4], ['extensora', 1, 4], ['flexora', 1, 4], ['adutora', 0, 3], ['panturrilha_pe', 1, 4], ['abdominal', 0, 3]] },
+    B: { foco: 'foco posterior e glúteo', itens: [['elevacao_pelvica_maq', 3, 4], ['leg_press', 1, 4], ['flexora_sentada', 1, 4], ['abdutora', 0, 3], ['panturrilha_sentado', 1, 4], ['elevacao_pernas', 0, 3]] },
   },
 };
 // carga e repetições das preparatórias, pelo número delas: [fração da carga de trabalho, repetições]

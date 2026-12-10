@@ -73,8 +73,8 @@ async function novaPagina(browser, base, dados) {
   {
     const pg = await novaPagina(browser, base, {
       'carga.logs': [
-        { id: 1, ex: 'agachamento', ts: agora - 8 * D, sets: [{ peso: 80, reps: 8, ts: agora - 8 * D }] },
-        { id: 2, ex: 'leg_press', ts: agora - 8 * D + 6e5, sets: [{ peso: 150, reps: 10, ts: agora - 8 * D + 6e5 }] },
+        { id: 1, ex: 'hack', ts: agora - 8 * D, sets: [{ peso: 80, reps: 8, ts: agora - 8 * D }] },
+        { id: 2, ex: 'extensora', ts: agora - 8 * D + 6e5, sets: [{ peso: 50, reps: 10, ts: agora - 8 * D + 6e5 }] },
         { id: 3, ex: 'supino_reto', ts: agora - 3 * D, sets: [{ peso: 60, reps: 10, ts: agora - 3 * D }] },
         { id: 4, ex: 'puxada_frontal', ts: agora - 2 * D, sets: [{ peso: 50, reps: 10, ts: agora - 2 * D }] },
       ],
@@ -83,8 +83,8 @@ async function novaPagina(browser, base, dados) {
     ok(await pg.locator('#outros-treinos [data-treino]').count() === 2, 'mostra os outros dois treinos');
     await pg.click('#bt-comecar');
     await pg.waitForTimeout(200);
-    ok(await pg.evaluate(() => ativo.ex === 'stiff' && ativo.rotinaTemp.itens.join().startsWith('stiff,hack')), 'último Pernas foi o A: começar abre o 1º exercício do Pernas B');
-    ok((await pg.textContent('#p-fim')).includes('Hack'), 'oferece o próximo exercício do treino');
+    ok(await pg.evaluate(() => ativo.ex === 'elevacao_pelvica_maq' && ativo.rotinaTemp.itens.join().startsWith('elevacao_pelvica_maq,leg_press')), 'último Pernas foi o A: começar abre o 1º exercício do Pernas B');
+    ok((await pg.textContent('#p-fim')).includes('Leg press'), 'oferece o próximo exercício do treino');
     await pg.click('#bt-voltar');
     await pg.click('#bt-voltar');
     await pg.click('[data-grupo="Peito"]');

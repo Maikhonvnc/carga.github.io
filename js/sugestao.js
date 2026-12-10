@@ -92,7 +92,8 @@ function diasDesde(t, dias) {
 // você fez outra variação do mesmo movimento, ou trocou o exercício por outro do mesmo músculo principal, a troca fica.
 function planoTreino(t, dias) {
   const v = versaoTreino(t, dias), rot = ROTINAS_PPL[t.id][v];
-  const ultMesma = (dias[t.id] || []).find(x => x.dia !== hojeKey() && versaoDoDia(t, x) === v);
+  // um dia de antes da rotina mudar (desde) não traz trocas: senão o exercício antigo voltaria no lugar do novo
+  const ultMesma = (dias[t.id] || []).find(x => x.dia !== hojeKey() && x.dia >= (ROTINAS_PPL[t.id].desde || '') && versaoDoDia(t, x) === v);
   const feitosAnt = ultMesma ? [...new Set(ultMesma.logs.map(l => l.ex))].filter(id => exMap[id]) : [];
   const naRotina = new Set(rot.itens.map(([id]) => id));
   const usados = new Set();
