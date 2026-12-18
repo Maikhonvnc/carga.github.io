@@ -134,6 +134,7 @@ function formAlimento(pre, pronto) {
     </div>
     <div class="linha">${campo('na-porcao', 'Porção (g)', pre.porcao, 'ex.: 30')}${campo('na-kcal', 'Calorias (kcal)', pre.kcal)}</div>
     <div class="linha">${campo('na-c', 'Carbo (g)', pre.c)}${campo('na-p', 'Proteína (g)', pre.p)}${campo('na-g', 'Gordura (g)', pre.g)}</div>
+    <div class="linha">${campo('na-pacote', 'Embalagem inteira (g)', pre.pacote, 'ex.: 165')}<div class="na-pacote-dica mudo">${pre.pacote ? 'Peso do rótulo do Open Food Facts. Confira na caixa.' : 'Peso líquido da caixa ou pacote. Ajuda a contar as compras.'}</div></div>
     <button class="larga" id="na-ok">Salvar e adicionar</button>`);
   let b = base;
   $('na-base').querySelectorAll('[data-base]').forEach(x => x.onclick = () => {
@@ -150,7 +151,7 @@ function formAlimento(pre, pronto) {
     const id = 'c' + Date.now().toString(36);
     const al = { nome, sec: 'Meus alimentos', un: 'g', m: [r1(v('na-kcal')), r1(v('na-p')), r1(v('na-c')), r1(v('na-g'))], q0: porcao || 100 };
     if (pre.codigo) al.codigo = pre.codigo;
-    if (pre.pacote) al.pacote = pre.pacote;
+    if (v('na-pacote') > 0) al.pacote = v('na-pacote');
     if (pre.info && b === '100') al.info = pre.info; // açúcar, sódio, aditivos… (por 100 g) para a nota do produto
     dieta.custom[id] = ALIMENTOS[id] = al;
     salvarDieta();
