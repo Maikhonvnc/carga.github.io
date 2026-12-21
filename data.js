@@ -907,24 +907,24 @@ const CLASSIFICA = {
   estabilidade_core: ['abdomen', 'lombar'], pernas_alternadas: ['abdomen'],
 };
 
-// Rotinas da divisão, versões A e B (o app alterna). Cada item: [variação, preparatórias, séries de trabalho].
-// Nenhum movimento se repete entre A e B, menos os músculos que só têm um movimento (elevação lateral, flexora,
-// panturrilha), que aparecem nas duas em variações diferentes.
+// Rotinas da divisão. Cada item: [variação, preparatórias, séries de trabalho]. Com versões A e B o app alterna;
+// só com A, o treino é sempre o mesmo. Com A e B, nenhum movimento se repete entre elas, menos os músculos que só
+// têm um movimento (elevação lateral, flexora, panturrilha), que aparecem nas duas em variações diferentes.
 const ROTINAS_PPL = {
+  // Um treino só por divisão, fixo até o usuário pedir para mudar (21/12/2026). Sem B, o app não alterna.
+  // desde: dia em que a rotina mudou; o que foi feito antes não vale como "troca que fica" (sugestao.js)
   empurrar: {
-    A: { foco: 'foco peito', itens: [['supino_reto', 3, 4], ['supino_inclinado', 1, 3], ['crossover_media', 0, 3], ['elevacao_lateral', 1, 4], ['triceps_corda', 1, 3]] },
-    B: { foco: 'foco ombro', itens: [['desenv_halteres', 3, 4], ['supino_declinado_halt', 1, 3], ['crucifixo', 0, 3], ['elevacao_lateral_polia', 0, 4], ['triceps_frances_polia', 1, 3]] },
+    desde: '2026-12-21',
+    A: { foco: 'peito e ombro', itens: [['supino_reto', 3, 4], ['supino_inclinado', 1, 3], ['desenv_halteres', 1, 3], ['elevacao_lateral', 1, 4], ['triceps_corda', 1, 2]] },
   },
   puxar: {
-    A: { foco: 'foco largura', itens: [['barra_fixa', 2, 4], ['remada_baixa', 1, 3], ['pullover_polia', 0, 3], ['crucifixo_inverso_maq', 1, 3], ['rosca_direta', 1, 3]] },
-    B: { foco: 'foco espessura', itens: [['remada_curvada', 3, 4], ['puxada_triangulo', 1, 3], ['face_pull', 1, 3], ['encolhimento_halt', 1, 3], ['rosca_martelo', 1, 3]] },
+    desde: '2026-12-21',
+    A: { foco: 'largura e espessura', itens: [['barra_fixa', 2, 4], ['remada_curvada', 1, 3], ['remada_baixa', 1, 3], ['face_pull', 1, 3], ['rosca_direta', 1, 2]] },
   },
-  // pernas: só máquinas por enquanto (pedido de 10/12/2026); livres (agachamento, stiff) voltam depois.
-  // desde: dia em que a rotina mudou; o que foi feito antes não vale como "troca que fica" (sugestao.js)
+  // pernas: só com máquinas (pedido de 10/12/2026)
   pernas: {
-    desde: '2026-12-10',
-    A: { foco: 'foco quadríceps', itens: [['hack', 3, 4], ['extensora', 1, 4], ['flexora', 1, 4], ['adutora', 0, 3], ['panturrilha_pe', 1, 4], ['abdominal', 0, 3]] },
-    B: { foco: 'foco posterior e glúteo', itens: [['elevacao_pelvica_maq', 3, 4], ['leg_press', 1, 4], ['flexora_sentada', 1, 4], ['abdutora', 0, 3], ['panturrilha_sentado', 1, 4], ['elevacao_pernas', 0, 3]] },
+    desde: '2026-12-21',
+    A: { foco: 'só máquinas', itens: [['hack', 3, 4], ['extensora', 1, 3], ['flexora_sentada', 1, 4], ['elevacao_pelvica_maq', 1, 3], ['panturrilha_pe', 1, 4], ['abdominal', 0, 3]] },
   },
 };
 // carga e repetições das preparatórias, pelo número delas: [fração da carga de trabalho, repetições]

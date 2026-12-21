@@ -83,8 +83,8 @@ async function novaPagina(browser, base, dados) {
     ok(await pg.locator('#outros-treinos [data-treino]').count() === 2, 'mostra os outros dois treinos');
     await pg.click('#bt-comecar');
     await pg.waitForTimeout(200);
-    ok(await pg.evaluate(() => ativo.ex === 'elevacao_pelvica_maq' && ativo.rotinaTemp.itens.join().startsWith('elevacao_pelvica_maq,leg_press')), 'último Pernas foi o A: começar abre o 1º exercício do Pernas B');
-    ok((await pg.textContent('#p-fim')).includes('Leg press'), 'oferece o próximo exercício do treino');
+    ok(await pg.evaluate(() => ativo.ex === 'hack' && ativo.rotinaTemp.itens.join().startsWith('hack,extensora')), 'Pernas tem um treino só: começar abre o mesmo 1º exercício da última vez');
+    ok(/extensora/i.test(await pg.textContent('#p-fim')), 'oferece o próximo exercício do treino');
     await pg.click('#bt-voltar');
     await pg.click('#bt-voltar');
     await pg.click('[data-grupo="Peito"]');
@@ -222,8 +222,9 @@ async function novaPagina(browser, base, dados) {
       const vol = Object.fromEntries(ALVOS_VOL.map(a => [a.id, 0]));
       const SO_UM = ['elevacao_lateral', 'flexora', 'panturrilha']; // músculo com um só movimento: repete, em outra variação
       for (const t of TREINOS) {
-        const A = ROTINAS_PPL[t.id].A.itens.map(([id]) => id), B = ROTINAS_PPL[t.id].B.itens.map(([id]) => id);
-        for (const [v, ids] of [['A', A], ['B', B]]) {
+        const temB = !!ROTINAS_PPL[t.id].B;
+        const A = ROTINAS_PPL[t.id].A.itens.map(([id]) => id), B = temB ? ROTINAS_PPL[t.id].B.itens.map(([id]) => id) : [];
+        for (const [v, ids] of temB ? [['A', A], ['B', B]] : [['A', A]]) {
           for (const id of ids) if (!exNoTreino(exMap[id], t)) erradas.push(`${t.id} ${v}: ${id}`);
           const ms = ids.map(id => exMap[id].mov);
           if (new Set(ms).size !== ms.length) repetidos.push(`${t.id} ${v} repete movimento`);
@@ -232,7 +233,8 @@ async function novaPagina(browser, base, dados) {
           const b = B.find(x => exMap[x].mov === exMap[id].mov);
           if (b && (!SO_UM.includes(exMap[id].mov) || b === id)) repetidos.push(`${t.id}: ${id} no A e ${b} no B`);
         }
-        for (const v of ['A', 'B']) for (const [id, , n] of ROTINAS_PPL[t.id][v].itens) {
+        // sem B, o A é feito as duas vezes da semana
+        for (const v of ['A', 'B']) for (const [id, , n] of ROTINAS_PPL[t.id][temB ? v : 'A'].itens) {
           const e = exMap[id]; vol[e.pri] += n; e.aux.forEach(a => { vol[a] += n / 2; });
         }
       }
@@ -260,7 +262,7 @@ async function novaPagina(browser, base, dados) {
     });
     const r = await pg.evaluate(() => { const d = diasPorTreino(); const emp = planoTreino(TREINOS[0], d); return { emp, pux: planoTreino(TREINOS[1], d), base: Object.fromEntries(ROTINAS_PPL.empurrar[emp.v].itens.map(([x, , n]) => [x, n])) }; });
     ok(r.emp.extra === 1 && r.emp.itens.every(id => r.emp.series[id] === Math.min(5, r.base[id] + 1)), 'Empurrar feito há 7 dias (1x na semana): +1 série em cada exercício');
-    ok(r.pux.extra === 0 && r.pux.series.remada_curvada === 4, 'Puxar feito há 3 dias (2x na semana): séries da rotina');
+    ok(r.pux.extra === 0 && r.pux.series.remada_curvada === 3, 'Puxar feito há 3 dias (2x na semana): séries da rotina');
     ok(!pg.erros.length, 'sem erros de página (frequência) ' + pg.erros.join(' | '));
   }
 
@@ -273,7 +275,7 @@ async function novaPagina(browser, base, dados) {
     await pg.evaluate(() => localStorage.setItem('carga.treinoDia', JSON.stringify({ dia: hojeKey(), id: 'empurrar', v: 'A' })));
     await pg.reload();
     await pg.waitForTimeout(300);
-    ok((await pg.textContent('#plano-versao')).includes('Empurrar A'), 'card do dia mostra a versão da rotina');
+    ok(/^Empurrar · /.test(await pg.textContent('#plano-versao')), 'treino fixo: card do dia não mostra versão A/B');
     ok((await pg.textContent('#card-dia')).includes('3 prep. + 4 séries'), 'plano mostra preparatórias e séries de trabalho');
     await pg.click('#bt-comecar');
     await pg.waitForTimeout(200);

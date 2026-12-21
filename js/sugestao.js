@@ -64,19 +64,20 @@ function diasPorTreino() {
 }
 
 // ---------- rotinas A/B ----------
-const outraVersao = v => (v === 'A' ? 'B' : 'A');
+// treino sem versão B (ex.: pernas fixo) fica sempre no A
+const outraVersao = (v, t) => (t && !ROTINAS_PPL[t.id].B ? 'A' : v === 'A' ? 'B' : 'A');
 // versão de um dia já feito: a rotina com mais movimentos em comum com ele
 function versaoDoDia(t, dia) {
   const movsDia = new Set(dia.logs.map(l => exMap[l.ex] && exMap[l.ex].mov));
   const comum = v => ROTINAS_PPL[t.id][v].itens.filter(([id]) => exMap[id] && movsDia.has(exMap[id].mov)).length;
-  return comum('B') > comum('A') ? 'B' : 'A';
+  return ROTINAS_PPL[t.id].B && comum('B') > comum('A') ? 'B' : 'A';
 }
 // versão de hoje: a guardada ao começar; senão a que não foi feita da última vez (sem histórico, A)
 function versaoTreino(t, dias) {
   const d = lerTreinoDia();
-  if (d && d.id === t.id && d.v) return d.v;
+  if (d && d.id === t.id && d.v && ROTINAS_PPL[t.id][d.v]) return d.v;
   const ant = (dias[t.id] || []).find(x => x.dia !== hojeKey());
-  return ant ? outraVersao(versaoDoDia(t, ant)) : 'A';
+  return ant ? outraVersao(versaoDoDia(t, ant), t) : 'A';
 }
 
 // A rotina foi montada para cada treino 2x por semana. Se o mesmo treino não foi feito nos últimos 6 dias
@@ -247,7 +248,7 @@ function renderHero(el, e) {
   el.innerHTML = `<div class="card hero" id="card-dia">
     <div class="hero-top"><div class="hero-txt">${txt}</div><span class="hero-corpo">${corpoMini(t.musculos)}</span></div>
     ${andamento ? tilesHoje() : ''}
-    <div class="plano"><div class="plano-cab"><span id="plano-versao">${esc(t.nome)} ${plano.v} · ${esc(plano.foco)}${plano.extra ? ' · +1 série (1x na semana)' : ''}</span><span>${andamento ? 'hoje' : 'alvo de hoje'}</span></div>${linhas}</div>
+    <div class="plano"><div class="plano-cab"><span id="plano-versao">${esc(t.nome)}${ROTINAS_PPL[t.id].B ? ' ' + plano.v : ''} · ${esc(plano.foco)}${plano.extra ? ' · +1 série (1x na semana)' : ''}</span><span>${andamento ? 'hoje' : 'alvo de hoje'}</span></div>${linhas}</div>
     <div class="hero-acao">${acao}</div></div>`;
   const bt = $('bt-comecar');
   if (bt) bt.onclick = () => comecarTreino(t, itens);
