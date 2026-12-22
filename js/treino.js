@@ -216,6 +216,8 @@ function renderPainel(el) {
     <div class="chips rolar p-vars" role="radiogroup" aria-label="Variação">${mov.vars.map(v =>
       `<button class="chip" role="radio" aria-checked="${v.id === ex.id}" data-var="${v.id}" title="${esc(nomeEq(exMap[v.id]))}">${ic(infoTipoEq(exMap[v.id]).ic, 'ic-16')}${esc(v.nome)}</button>`).join('')}
       <button class="chip chip-mais" data-novavar="${mov.id}" aria-label="Nova variação">${ic('plus', 'ic-16')}</button></div>
+    ${(() => { const it = itemDoTreino(ex.id); return it && it !== ex.id
+      ? `<div class="p-vartreino mudo">No treino: ${esc(exMap[it].vnome || exMap[it].nome)} <button class="btn-texto" id="bt-vartreino">Usar sempre esta no treino</button></div>` : ''; })()}
     <div class="p-eq mudo">${ic(infoTipoEq(ex).ic, 'ic-16')}${esc(infoTipoEq(ex).nome)}${tipoEq(ex) !== 'livre' ? ` · ${esc(nomeEq(ex))}` : ''}</div>
     <div class="card alvo-card" id="ref"></div>
     <div class="secao" id="sec-series" hidden><div class="kicker">Séries de hoje</div><div class="lista series-lista" id="series"></div><div id="esforco"></div></div>
@@ -235,6 +237,7 @@ function renderPainel(el) {
     </div>`;
   $('bt-voltar').onclick = () => fecharExercicio(false);
   el.querySelectorAll('[data-var]').forEach(b => b.onclick = () => abrirExercicio(b.dataset.var));
+  if ($('bt-vartreino')) $('bt-vartreino').onclick = () => { preferirVariacao(ex.id); toast('O treino agora usa esta variação'); renderPainel(el); };
   mostraChipMarcado(el.querySelector('.p-vars'));
   el.querySelector('[data-novavar]').onclick = () => novaVariacao(mov.id);
   $('bt-nota-ic').onclick = editarNota;

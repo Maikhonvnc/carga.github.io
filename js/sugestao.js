@@ -64,19 +64,20 @@ function diasPorTreino() {
 }
 
 // ---------- rotinas A/B ----------
-const outraVersao = v => (v === 'A' ? 'B' : 'A');
+// treino sem versão B (ex.: pernas fixo) fica sempre no A
+const outraVersao = (v, t) => (t && !ROTINAS_PPL[t.id].B ? 'A' : v === 'A' ? 'B' : 'A');
 // versão de um dia já feito: a rotina com mais movimentos em comum com ele
 function versaoDoDia(t, dia) {
   const movsDia = new Set(dia.logs.map(l => exMap[l.ex] && exMap[l.ex].mov));
   const comum = v => ROTINAS_PPL[t.id][v].itens.filter(([id]) => exMap[id] && movsDia.has(exMap[id].mov)).length;
-  return comum('B') > comum('A') ? 'B' : 'A';
+  return ROTINAS_PPL[t.id].B && comum('B') > comum('A') ? 'B' : 'A';
 }
 // versão de hoje: a guardada ao começar; senão a que não foi feita da última vez (sem histórico, A)
 function versaoTreino(t, dias) {
   const d = lerTreinoDia();
-  if (d && d.id === t.id && d.v) return d.v;
+  if (d && d.id === t.id && d.v && ROTINAS_PPL[t.id][d.v]) return d.v;
   const ant = (dias[t.id] || []).find(x => x.dia !== hojeKey());
-  return ant ? outraVersao(versaoDoDia(t, ant)) : 'A';
+  return ant ? outraVersao(versaoDoDia(t, ant), t) : 'A';
 }
 
 // A rotina foi montada para cada treino 2x por semana. Se o mesmo treino não foi feito nos últimos 6 dias
@@ -102,8 +103,10 @@ function planoTreino(t, dias) {
   for (const [id0, p, n] of rot.itens) {
     const base = exMap[id0];
     if (!base) continue;
-    let id = id0;
-    if (feitosAnt.length && !feitosAnt.includes(id0)) {
+    // variação que o usuário escolheu para este item do treino ("Usar sempre no treino") vence a troca da última vez
+    const pref = varPreferida(base.mov);
+    let id = pref || id0;
+    if (!pref && feitosAnt.length && !feitosAnt.includes(id0)) {
       const mesmoMov = feitosAnt.find(x => exMap[x].mov === base.mov);
       const troca = mesmoMov || feitosAnt.find(x => !naRotina.has(x) && !usados.has(x) && exMap[x].pri === base.pri && exMap[x].mov !== base.mov
         && !rot.itens.some(([r]) => exMap[r] && exMap[r].mov === exMap[x].mov));
@@ -114,6 +117,27 @@ function planoTreino(t, dias) {
     itens.push(id); series[id] = Math.min(5, n + extra); prep[id] = p;
   }
   return { ts: ultMesma ? ultMesma.logs[0].ts : 0, itens, series, prep, v, foco: rot.foco, extra };
+}
+// variação escolhida pelo usuário para um movimento do treino fixo (prefs.varTreino), se ainda existe
+function varPreferida(mov) {
+  const id = (prefs.varTreino || {})[mov];
+  return id && exMap[id] && exMap[id].mov === mov ? id : null;
+}
+// faz uma variação ser a do treino daqui pra frente; a variação padrão da rotina apaga a escolha
+function preferirVariacao(exId) {
+  const ex = exMap[exId];
+  if (!ex) return;
+  const padrao = Object.values(ROTINAS_PPL).flatMap(r => ['A', 'B'].flatMap(v => (r[v] ? r[v].itens : []).map(([x]) => x)))
+    .some(x => x === exId);
+  prefs.varTreino = Object.assign({}, prefs.varTreino);
+  if (padrao) delete prefs.varTreino[ex.mov]; else prefs.varTreino[ex.mov] = exId;
+  salvarPrefs();
+}
+// item do treino de hoje do mesmo movimento de um exercício (para oferecer a troca de variação)
+function itemDoTreino(exId) {
+  const t = treinoFixo(), ex = exMap[exId];
+  if (!t || !ex) return null;
+  return planoTreino(t, diasPorTreino()).itens.find(x => exMap[x].mov === ex.mov) || null;
 }
 // plano de hoje para um exercício (preparatórias e séries de trabalho), se ele está no treino do dia
 function planoDoExercicio(exId) {
@@ -247,7 +271,7 @@ function renderHero(el, e) {
   el.innerHTML = `<div class="card hero" id="card-dia">
     <div class="hero-top"><div class="hero-txt">${txt}</div><span class="hero-corpo">${corpoMini(t.musculos)}</span></div>
     ${andamento ? tilesHoje() : ''}
-    <div class="plano"><div class="plano-cab"><span id="plano-versao">${esc(t.nome)} ${plano.v} · ${esc(plano.foco)}${plano.extra ? ' · +1 série (1x na semana)' : ''}</span><span>${andamento ? 'hoje' : 'alvo de hoje'}</span></div>${linhas}</div>
+    <div class="plano"><div class="plano-cab"><span id="plano-versao">${esc(t.nome)}${ROTINAS_PPL[t.id].B ? ' ' + plano.v : ''} · ${esc(plano.foco)}${plano.extra ? ' · +1 série (1x na semana)' : ''}</span><span>${andamento ? 'hoje' : 'alvo de hoje'}</span></div>${linhas}</div>
     <div class="hero-acao">${acao}</div></div>`;
   const bt = $('bt-comecar');
   if (bt) bt.onclick = () => comecarTreino(t, itens);
