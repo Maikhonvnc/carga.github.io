@@ -262,8 +262,30 @@ async function novaPagina(browser, base, dados) {
     });
     const r = await pg.evaluate(() => { const d = diasPorTreino(); const emp = planoTreino(TREINOS[0], d); return { emp, pux: planoTreino(TREINOS[1], d), base: Object.fromEntries(ROTINAS_PPL.empurrar[emp.v].itens.map(([x, , n]) => [x, n])) }; });
     ok(r.emp.extra === 1 && r.emp.itens.every(id => r.emp.series[id] === Math.min(5, r.base[id] + 1)), 'Empurrar feito há 7 dias (1x na semana): +1 série em cada exercício');
-    ok(r.pux.extra === 0 && r.pux.series.remada_curvada === 3, 'Puxar feito há 3 dias (2x na semana): séries da rotina');
+    ok(r.pux.extra === 0 && r.pux.series.remada_maquina === 3, 'Puxar feito há 3 dias (2x na semana): séries da rotina');
     ok(!pg.erros.length, 'sem erros de página (frequência) ' + pg.erros.join(' | '));
+  }
+
+  // 4e) escolher a variação de um item do treino: fica no treino até voltar para a padrão
+  {
+    const pg = await novaPagina(browser, base, {
+      'carga.logs': [{ id: 1, ex: 'supino_reto', ts: agora - 4 * D, sets: [{ peso: 60, reps: 10, ts: agora - 4 * D }] }],
+    });
+    await pg.evaluate(() => localStorage.setItem('carga.treinoDia', JSON.stringify({ dia: hojeKey(), id: 'empurrar', v: 'A' })));
+    await pg.reload();
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => abrirExercicio('triceps_corda'));
+    await pg.waitForTimeout(200);
+    ok((await pg.textContent('.p-vartreino')).includes('No treino: Barra'), 'variação fora do treino mostra qual está no treino');
+    await pg.click('#bt-vartreino');
+    await pg.waitForTimeout(100);
+    const r = await pg.evaluate(() => ({ itens: planoTreino(TREINOS[0], diasPorTreino()).itens, pref: prefs.varTreino, botao: !!document.querySelector('.p-vartreino') }));
+    ok(r.itens.includes('triceps_corda') && !r.itens.includes('triceps_pulley') && r.pref.triceps_pulley === 'triceps_corda' && !r.botao, 'usar sempre: o treino passa a ter a corda no lugar da barra');
+    await pg.evaluate(() => abrirExercicio('triceps_pulley'));
+    await pg.waitForTimeout(200);
+    await pg.click('#bt-vartreino');
+    ok(await pg.evaluate(() => !prefs.varTreino.triceps_pulley && planoTreino(TREINOS[0], diasPorTreino()).itens.includes('triceps_pulley')), 'voltar para a padrão apaga a escolha');
+    ok(!pg.erros.length, 'sem erros de página (variação do treino) ' + pg.erros.join(' | '));
   }
 
   // 4c) Empurrar A com preparatórias: contam à parte, sem recorde, e a carga de trabalho volta depois

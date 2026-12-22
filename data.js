@@ -912,19 +912,20 @@ const CLASSIFICA = {
 // têm um movimento (elevação lateral, flexora, panturrilha), que aparecem nas duas em variações diferentes.
 const ROTINAS_PPL = {
   // Um treino só por divisão, fixo até o usuário pedir para mudar (21/12/2026). Sem B, o app não alterna.
+  // A variação de cada item pode ser trocada pelo usuário (prefs.varTreino, sugestao.js).
   // desde: dia em que a rotina mudou; o que foi feito antes não vale como "troca que fica" (sugestao.js)
   empurrar: {
     desde: '2026-12-21',
-    A: { foco: 'peito e ombro', itens: [['supino_reto', 3, 4], ['supino_inclinado', 1, 3], ['desenv_halteres', 1, 3], ['elevacao_lateral', 1, 4], ['triceps_corda', 1, 2]] },
+    A: { foco: 'peito e ombro', itens: [['supino_reto', 3, 4], ['supino_inclinado', 1, 3], ['desenv_maquina', 1, 3], ['elevacao_lateral', 1, 4], ['triceps_pulley', 1, 2]] },
   },
   puxar: {
     desde: '2026-12-21',
-    A: { foco: 'largura e espessura', itens: [['barra_fixa', 2, 4], ['remada_curvada', 1, 3], ['remada_baixa', 1, 3], ['face_pull', 1, 3], ['rosca_direta', 1, 2]] },
+    A: { foco: 'largura e espessura', itens: [['barra_fixa', 2, 3], ['remada_maquina', 1, 3], ['remada_baixa', 1, 2], ['crucifixo_inverso_maq', 1, 3], ['rosca_w', 1, 3]] },
   },
   // pernas: só com máquinas (pedido de 10/12/2026)
   pernas: {
     desde: '2026-12-21',
-    A: { foco: 'só máquinas', itens: [['hack', 3, 4], ['extensora', 1, 3], ['flexora_sentada', 1, 4], ['elevacao_pelvica_maq', 1, 3], ['panturrilha_pe', 1, 4], ['abdominal', 0, 3]] },
+    A: { foco: 'só máquinas', itens: [['hack', 3, 4], ['extensora', 1, 3], ['flexora_sentada', 1, 4], ['elevacao_pelvica_maq', 1, 3], ['panturrilha_legpress', 1, 4], ['abdominal', 0, 3]] },
   },
 };
 // carga e repetições das preparatórias, pelo número delas: [fração da carga de trabalho, repetições]

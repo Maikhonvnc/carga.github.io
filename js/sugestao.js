@@ -103,8 +103,10 @@ function planoTreino(t, dias) {
   for (const [id0, p, n] of rot.itens) {
     const base = exMap[id0];
     if (!base) continue;
-    let id = id0;
-    if (feitosAnt.length && !feitosAnt.includes(id0)) {
+    // variação que o usuário escolheu para este item do treino ("Usar sempre no treino") vence a troca da última vez
+    const pref = varPreferida(base.mov);
+    let id = pref || id0;
+    if (!pref && feitosAnt.length && !feitosAnt.includes(id0)) {
       const mesmoMov = feitosAnt.find(x => exMap[x].mov === base.mov);
       const troca = mesmoMov || feitosAnt.find(x => !naRotina.has(x) && !usados.has(x) && exMap[x].pri === base.pri && exMap[x].mov !== base.mov
         && !rot.itens.some(([r]) => exMap[r] && exMap[r].mov === exMap[x].mov));
@@ -115,6 +117,27 @@ function planoTreino(t, dias) {
     itens.push(id); series[id] = Math.min(5, n + extra); prep[id] = p;
   }
   return { ts: ultMesma ? ultMesma.logs[0].ts : 0, itens, series, prep, v, foco: rot.foco, extra };
+}
+// variação escolhida pelo usuário para um movimento do treino fixo (prefs.varTreino), se ainda existe
+function varPreferida(mov) {
+  const id = (prefs.varTreino || {})[mov];
+  return id && exMap[id] && exMap[id].mov === mov ? id : null;
+}
+// faz uma variação ser a do treino daqui pra frente; a variação padrão da rotina apaga a escolha
+function preferirVariacao(exId) {
+  const ex = exMap[exId];
+  if (!ex) return;
+  const padrao = Object.values(ROTINAS_PPL).flatMap(r => ['A', 'B'].flatMap(v => (r[v] ? r[v].itens : []).map(([x]) => x)))
+    .some(x => x === exId);
+  prefs.varTreino = Object.assign({}, prefs.varTreino);
+  if (padrao) delete prefs.varTreino[ex.mov]; else prefs.varTreino[ex.mov] = exId;
+  salvarPrefs();
+}
+// item do treino de hoje do mesmo movimento de um exercício (para oferecer a troca de variação)
+function itemDoTreino(exId) {
+  const t = treinoFixo(), ex = exMap[exId];
+  if (!t || !ex) return null;
+  return planoTreino(t, diasPorTreino()).itens.find(x => exMap[x].mov === ex.mov) || null;
 }
 // plano de hoje para um exercício (preparatórias e séries de trabalho), se ele está no treino do dia
 function planoDoExercicio(exId) {
