@@ -95,7 +95,21 @@ $('bt-apagar').onclick = apagarTudo;
 document.addEventListener('visibilitychange', () => {
   atualizaTela();
   if (document.visibilityState === 'visible' && (ativo.descFim || ativo.estado === 'rodando' || ativo.estado === 'contagem')) garanteRelogio();
+  if (document.visibilityState === 'visible') atualizaTelaParada();
 });
+// o celular guarda o app aberto em segundo plano por dias: sem isto, a tela inicial e a aba Músculos
+// continuavam mostrando a recuperação e o treino sugerido calculados na última vez que foram desenhadas.
+// Ao voltar para o app (e a cada 5 min com ele aberto) redesenha o que só mostra números, sem mexer
+// num exercício aberto, numa série, num menu aberto ou num campo sendo digitado.
+let diaDesenhado = hojeKey();
+function atualizaTelaParada() {
+  if (document.visibilityState !== 'visible') return;
+  if (!$('folha').hidden || !$('serie-tela').hidden || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (diaDesenhado !== hojeKey()) { diaDesenhado = hojeKey(); treinoEscolha = null; } // a escolha de "ver outro treino" vale só no dia
+  if (tabAtual === 'musculos') renderMusculos();
+  else if (tabAtual === 'treino' && !ativo.ex) renderTreino();
+}
+setInterval(atualizaTelaParada, 5 * 60e3);
 mostrarTab('treino');
 if (ativo.descFim || ativo.estado === 'rodando' || ativo.estado === 'contagem') garanteRelogio();
 atualizaTela();

@@ -110,6 +110,32 @@ async function novaPagina(browser, base, dados) {
     ok(!pg.erros.length, 'sem erros de página (divisão) ' + pg.erros.join(' | '));
   }
 
+  // 3b2) app deixado aberto em segundo plano de um dia para o outro: ao voltar, a tela inicial se atualiza
+  {
+    const pg = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    pg.erros = [];
+    pg.on('pageerror', e => pg.erros.push(e.message));
+    const noite = new Date(); noite.setHours(21, 0, 0, 0);
+    const T = noite.getTime();
+    await pg.clock.install({ time: T });
+    await pg.goto(base);
+    const reg = (id, ex, ts) => ({ id, ex, ts, sets: [1, 2, 3].map(i => ({ peso: 40, reps: 10, ts: ts + i * 1e5 })) });
+    await pg.evaluate(l => { localStorage.clear(); localStorage.setItem('carga.backup_ts', String(Date.now())); localStorage.setItem('carga.logs', JSON.stringify(l)); }, [
+      reg(1, 'supino_reto', T - 5 * D), reg(2, 'triceps_pulley', T - 5 * D + 6e5),
+      reg(3, 'remada_maquina', T - 2 * D), reg(4, 'hack', T - 3600e3), reg(5, 'extensora', T - 3000e3),
+    ]);
+    await pg.reload();
+    await pg.waitForTimeout(300);
+    ok((await pg.textContent('#card-dia .titulo')).includes('Pernas'), 'no dia em que treinou, o card mostra Pernas');
+    await pg.clock.fastForward(20 * 3600e3); // dia seguinte, sem recarregar
+    await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await pg.waitForTimeout(200);
+    ok((await pg.textContent('#card-dia .titulo')).includes('Empurrar'), 'ao voltar no dia seguinte, sugere Empurrar (não fica preso em Pernas)');
+    const pctTela = await pg.evaluate(() => [...document.querySelectorAll('#outros-treinos [data-treino]')].map(b => b.dataset.treino + ':' + b.innerText).join(' | '));
+    ok(/pernas:[^|]*ontem/.test(pctTela), 'outros treinos com "ontem" e recuperação recalculada ' + pctTela);
+    ok(!pg.erros.length, 'sem erros de página (app aberto de um dia para o outro) ' + pg.erros.join(' | '));
+  }
+
   // 3c) dia de puxar: tríceps não entra no plano, falta de bíceps é completada, e o treino começado fica até o fim do dia
   {
     const pg = await novaPagina(browser, base, {
