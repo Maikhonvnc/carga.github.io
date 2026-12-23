@@ -38,7 +38,12 @@ const ALIMENTOS = {
   mussarela:  { nome: 'Queijo mussarela', sec: 'Ovos e laticínios', un: 'g', m: [330, 22.6, 3, 25.2] },
   requeijao:  { nome: 'Requeijão light', sec: 'Ovos e laticínios', un: 'g', m: [185, 11, 3.5, 14] },
 
+  leite:      { nome: 'Leite integral', sec: 'Ovos e laticínios', un: 'ml', m: [61, 2.9, 4.3, 3.3] },
+
   whey:       { nome: 'Whey protein', sec: 'Suplementos', un: 'g', m: [400, 80, 10, 5] },
+  // hipercalórico pela média dos rótulos (3 scoops = 150 g); troque pelo rótulo do seu quando cadastrar
+  hiper:      { nome: 'Hipercalórico', sec: 'Suplementos', un: 'g', m: [380, 10, 80, 2] },
+  creatina:   { nome: 'Creatina', sec: 'Suplementos', un: 'g', m: [0, 0, 0, 0] },
 
   banana:     { nome: 'Banana nanica', sec: 'Frutas', un: 'un', gUn: 60, m: [92, 1.4, 23.8, 0.1] },
   mamao:      { nome: 'Mamão formosa', sec: 'Frutas', un: 'g', m: [45, 0.8, 11.6, 0.1], f: 1.4 },
@@ -78,34 +83,44 @@ const ESCOLHAS = {
 };
 
 const av = a => ({ a, av: true });
-// plano de 12/11/2026 (2ª consulta)
+// plano de 14/12/2026 (3ª consulta), com a divisão de 23/12 para chegar leve no vôlei (19h/20h):
+// a vitamina do pré-treino foi dividida em 10h (hipercalórico + whey), 16h (maçã + pasta) e 17h (leite + abacate + creatina)
 const REFEICOES = [
   { id: 'cafe', nome: 'Café da manhã', hora: '08:30', ops: [
-    { nome: 'Pão com ovos mexidos', itens: [{ esc: 'pao' }, { a: 'ovo', q: 3 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
-    { nome: 'Rap10 com carne ou frango', itens: [{ esc: 'rap' }, { esc: 'carne', q: 80 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
-    { nome: 'Cuscuz com carne ou frango', itens: [{ a: 'cuscuz', q: 80 }, { esc: 'carne', q: 80 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
-    { nome: 'Crepioca com mussarela', itens: [{ a: 'tapioca', q: 30 }, { a: 'ovo', q: 2 }, { a: 'mussarela', q: 20 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
+    { nome: 'Pão com ovos mexidos', itens: [{ esc: 'pao' }, { a: 'ovo', q: 3 }, { a: 'cafe', q: 200 }] },
+    { nome: 'Crepioca com mussarela', itens: [{ a: 'tapioca', q: 15 }, { a: 'ovo', q: 2 }, { a: 'mussarela', q: 20 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
+    { nome: 'Rap10 com frango desfiado', itens: [{ esc: 'rap' }, { a: 'frango', q: 80 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
+    { nome: 'Panqueca de aveia e banana com whey', itens: [{ a: 'banana', q: 1 }, { a: 'aveia', q: 15 }, { a: 'ovo', q: 2 }, { a: 'whey', q: 15 }, { esc: 'fruta' }, { a: 'cafe', q: 200 }] },
   ] },
-  { id: 'colacao', nome: 'Colação', hora: '10:00', ops: [
-    { nome: 'Whey com fruta', itens: [{ a: 'whey', q: 30 }, { esc: 'fruta' }] },
+  { id: 'colacao', nome: 'Lanche do trabalho', hora: '10:00', ops: [
+    { nome: 'Hipercalórico com whey (em 450 a 500 ml de água)', itens: [{ a: 'hiper', q: 150 }, { a: 'whey', q: 30 }] },
   ] },
   { id: 'almoco', nome: 'Almoço', hora: '13:00', ops: [
     { nome: 'Arroz, feijão e carne', itens: [av('folhas'), av('tomate'), av('cenoura'), av('chuchu'), { a: 'arroz', q: 200 }, { a: 'feijao', q: 100 }, { esc: 'carne', q: 200 }] },
+    { nome: 'Batata doce e carne', itens: [av('folhas'), av('tomate'), av('brocolis'), av('couve_flor'), { a: 'batata_doce', q: 200 }, { esc: 'carne', q: 200 }] },
     { nome: 'Macarrão com carne moída', itens: [av('folhas'), av('tomate'), av('abobrinha'), { a: 'macarrao', q: 200 }, { esc: 'moida', q: 200 }] },
-    { nome: 'Batata doce e carne', itens: [av('folhas'), av('tomate'), av('beterraba'), { a: 'batata_doce', q: 200 }, { esc: 'carne', q: 200 }] },
-    { nome: 'Mandioca e carne', itens: [av('folhas'), av('tomate'), av('brocolis'), av('couve_flor'), { a: 'mandioca', q: 200 }, { esc: 'carne', q: 200 }] },
+    { nome: 'Mandioca e carne', itens: [av('folhas'), av('tomate'), av('beterraba'), { a: 'mandioca', q: 200 }, { esc: 'carne', q: 200 }] },
   ] },
-  { id: 'pre', nome: 'Pré-treino', hora: '1 h antes do treino', ops: [
-    { nome: 'Whey com abacate, aveia e pasta de amendoim', itens: [{ a: 'whey', q: 30 }, { a: 'abacate', q: 80 }, { a: 'aveia', q: 30 }, { a: 'amendoim', q: 25 }] },
+  { id: 'sobremesa', nome: 'Sobremesa', hora: 'depois do almoço', ops: [
+    { nome: 'Fruta', itens: [{ esc: 'fruta' }] },
   ] },
-  { id: 'jantar', nome: 'Jantar', hora: '20:30', ops: [
+  { id: 'lanche', nome: 'Lanche da tarde', hora: '16:00', ops: [
+    { nome: 'Maçã com pasta de amendoim', itens: [{ a: 'maca', q: 1 }, { a: 'amendoim', q: 30 }] },
+  ] },
+  { id: 'pre', nome: 'Pré-treino', hora: '17:00', ops: [
+    { nome: 'Leite com abacate e creatina', itens: [{ a: 'leite', q: 250 }, { a: 'abacate', q: 80 }, { a: 'creatina', q: 5 }] },
+    { nome: 'Mais leve: metade do abacate', itens: [{ a: 'leite', q: 250 }, { a: 'abacate', q: 40 }, { a: 'creatina', q: 5 }] },
+    { nome: 'Mais leve: banana no lugar do abacate', itens: [{ a: 'leite', q: 250 }, { a: 'banana', q: 1 }, { a: 'creatina', q: 5 }] },
+  ] },
+  { id: 'jantar', nome: 'Jantar', hora: 'depois do vôlei', ops: [
     { nome: 'Sanduíche de Rap10', itens: [{ esc: 'rap', x: 2 }, { esc: 'carne', q: 200 }, av('folhas'), av('tomate')] },
     { nome: 'Mandioca e carne', itens: [av('folhas'), av('tomate'), { a: 'mandioca', q: 200 }, { esc: 'carne', q: 200 }] },
-    { nome: 'Batata, milho e carne', itens: [av('folhas'), av('tomate'), { a: 'milho', q: 100 }, { a: 'batata', q: 210 }, { esc: 'carne', q: 200 }] },
+    { nome: 'Macarrão com carne moída', itens: [av('folhas'), av('tomate'), { a: 'macarrao', q: 200 }, { esc: 'moida', q: 200 }] },
     { nome: 'Arroz, feijão e carne', itens: [av('folhas'), av('tomate'), { a: 'arroz', q: 200 }, { a: 'feijao', q: 100 }, { esc: 'carne', q: 200 }] },
   ] },
 ];
 
 // cardápio salvo no plano anterior: opção antiga → opção nova mais parecida
-const PLANO_VER = 2;
-const MIGRA_PLANO = { cafe: [0, 3, 1, 0], almoco: [0, 2, 1, 0], jantar: [0, 1, 3, 0] };
+const PLANO_VER = 3;
+// plano 2: café [pão, Rap10, cuscuz, crepioca], almoço [arroz, macarrão, batata doce, mandioca], jantar igual (batata e milho → macarrão)
+const MIGRA_PLANO = { cafe: [0, 2, 2, 1], almoco: [0, 2, 1, 3] };
